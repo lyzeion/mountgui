@@ -1,0 +1,837 @@
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Hapus GUI lama jika ada
+pcall(function()
+	if LocalPlayer.PlayerGui:FindFirstChild("SpeedFlyGUI") then
+		LocalPlayer.PlayerGui:FindFirstChild("SpeedFlyGUI"):Destroy()
+	end
+end)
+
+-- Services untuk fly
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+
+-- Buat ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SpeedFlyGUI"
+screenGui.Parent = LocalPlayer.PlayerGui
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- Frame utama (langsung muncul)
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 320, 0, 250)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -125)
+mainFrame.AnchorPoint = Vector2.new(0, 0.5)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+mainFrame.BackgroundTransparency = 0
+mainFrame.BorderSizePixel = 0
+mainFrame.Visible = true
+mainFrame.Parent = screenGui
+
+-- Rounded corners
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = mainFrame
+
+-- Border stroke
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 150, 255)
+stroke.Thickness = 2
+stroke.Parent = mainFrame
+
+-- Header
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 40)
+header.Position = UDim2.new(0, 0, 0, 0)
+header.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+header.BorderSizePixel = 0
+header.Parent = mainFrame
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 12, 0, 0)
+headerCorner.Parent = header
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -40, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "🚀 SPEED & FLY CONTROL"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+-- Close button
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Size = UDim2.new(0, 25, 0, 25)
+closeButton.Position = UDim2.new(1, -30, 0.5, -12)
+closeButton.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+closeButton.Text = "×"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.TextSize = 20
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = header
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(1, 0)
+closeCorner.Parent = closeButton
+
+-- Content area
+local contentFrame = Instance.new("Frame")
+contentFrame.Name = "ContentFrame"
+contentFrame.Size = UDim2.new(1, 0, 1, -40)
+contentFrame.Position = UDim2.new(0, 0, 0, 40)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+-- ============ WALKSPEED SECTION ============
+local walkSpeedSection = Instance.new("Frame")
+walkSpeedSection.Name = "WalkSpeedSection"
+walkSpeedSection.Size = UDim2.new(1, -20, 0, 100)
+walkSpeedSection.Position = UDim2.new(0, 10, 0, 10)
+walkSpeedSection.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+walkSpeedSection.Parent = contentFrame
+
+local walkSpeedCorner = Instance.new("UICorner")
+walkSpeedCorner.CornerRadius = UDim.new(0, 8)
+walkSpeedCorner.Parent = walkSpeedSection
+
+-- WalkSpeed title
+local walkSpeedTitle = Instance.new("TextLabel")
+walkSpeedTitle.Name = "WalkSpeedTitle"
+walkSpeedTitle.Size = UDim2.new(1, -10, 0, 25)
+walkSpeedTitle.Position = UDim2.new(0, 5, 0, 5)
+walkSpeedTitle.BackgroundTransparency = 1
+walkSpeedTitle.Text = "🏃 WALKSPEED"
+walkSpeedTitle.TextColor3 = Color3.fromRGB(180, 180, 220)
+walkSpeedTitle.TextSize = 14
+walkSpeedTitle.Font = Enum.Font.GothamBold
+walkSpeedTitle.TextXAlignment = Enum.TextXAlignment.Left
+walkSpeedTitle.Parent = walkSpeedSection
+
+-- WalkSpeed value display
+local walkSpeedValue = Instance.new("TextLabel")
+walkSpeedValue.Name = "WalkSpeedValue"
+walkSpeedValue.Size = UDim2.new(0, 60, 0, 30)
+walkSpeedValue.Position = UDim2.new(1, -70, 0, 5)
+walkSpeedValue.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+walkSpeedValue.Text = "16"
+walkSpeedValue.TextColor3 = Color3.fromRGB(0, 255, 255)
+walkSpeedValue.TextSize = 18
+walkSpeedValue.Font = Enum.Font.GothamBold
+walkSpeedValue.Parent = walkSpeedSection
+
+local walkSpeedValueCorner = Instance.new("UICorner")
+walkSpeedValueCorner.CornerRadius = UDim.new(0, 6)
+walkSpeedValueCorner.Parent = walkSpeedValue
+
+-- WalkSpeed slider
+local walkSpeedSlider = Instance.new("Frame")
+walkSpeedSlider.Name = "WalkSpeedSlider"
+walkSpeedSlider.Size = UDim2.new(1, -20, 0, 30)
+walkSpeedSlider.Position = UDim2.new(0, 10, 0, 35)
+walkSpeedSlider.BackgroundTransparency = 1
+walkSpeedSlider.Parent = walkSpeedSection
+
+-- Slider track
+local walkTrack = Instance.new("Frame")
+walkTrack.Name = "WalkTrack"
+walkTrack.Size = UDim2.new(1, 0, 0, 6)
+walkTrack.Position = UDim2.new(0, 0, 0.5, -3)
+walkTrack.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+walkTrack.BorderSizePixel = 0
+walkTrack.Parent = walkSpeedSlider
+
+local walkTrackCorner = Instance.new("UICorner")
+walkTrackCorner.CornerRadius = UDim.new(1, 0)
+walkTrackCorner.Parent = walkTrack
+
+-- Slider fill
+local walkFill = Instance.new("Frame")
+walkFill.Name = "WalkFill"
+walkFill.Size = UDim2.new(0.16, 0, 1, 0) -- 16/100 = 0.16
+walkFill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+walkFill.BorderSizePixel = 0
+walkFill.Parent = walkTrack
+
+local walkFillCorner = Instance.new("UICorner")
+walkFillCorner.CornerRadius = UDim.new(1, 0)
+walkFillCorner.Parent = walkFill
+
+-- Slider thumb
+local walkThumb = Instance.new("TextButton")
+walkThumb.Name = "WalkThumb"
+walkThumb.Size = UDim2.new(0, 18, 0, 18)
+walkThumb.Position = UDim2.new(0.16, -9, 0.5, -9)
+walkThumb.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+walkThumb.Text = ""
+walkThumb.AutoButtonColor = false
+walkThumb.ZIndex = 2
+walkThumb.Parent = walkSpeedSlider
+
+local walkThumbCorner = Instance.new("UICorner")
+walkThumbCorner.CornerRadius = UDim.new(1, 0)
+walkThumbCorner.Parent = walkThumb
+
+-- WalkSpeed buttons
+local walkButtons = Instance.new("Frame")
+walkButtons.Name = "WalkButtons"
+walkButtons.Size = UDim2.new(1, -20, 0, 25)
+walkButtons.Position = UDim2.new(0, 10, 1, -30)
+walkButtons.BackgroundTransparency = 1
+walkButtons.Parent = walkSpeedSection
+
+local resetWalkBtn = Instance.new("TextButton")
+resetWalkBtn.Name = "ResetWalkBtn"
+resetWalkBtn.Size = UDim2.new(0.33, -5, 1, 0)
+resetWalkBtn.Position = UDim2.new(0, 0, 0, 0)
+resetWalkBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+resetWalkBtn.Text = "NORMAL"
+resetWalkBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+resetWalkBtn.TextSize = 12
+resetWalkBtn.Font = Enum.Font.GothamBold
+resetWalkBtn.Parent = walkButtons
+
+local resetWalkCorner = Instance.new("UICorner")
+resetWalkCorner.CornerRadius = UDim.new(0, 5)
+resetWalkCorner.Parent = resetWalkBtn
+
+local mediumWalkBtn = Instance.new("TextButton")
+mediumWalkBtn.Name = "MediumWalkBtn"
+mediumWalkBtn.Size = UDim2.new(0.33, -5, 1, 0)
+mediumWalkBtn.Position = UDim2.new(0.33, 0, 0, 0)
+mediumWalkBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 200)
+mediumWalkBtn.Text = "FAST"
+mediumWalkBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+mediumWalkBtn.TextSize = 12
+mediumWalkBtn.Font = Enum.Font.GothamBold
+mediumWalkBtn.Parent = walkButtons
+
+local mediumWalkCorner = Instance.new("UICorner")
+mediumWalkCorner.CornerRadius = UDim.new(0, 5)
+mediumWalkCorner.Parent = mediumWalkBtn
+
+local maxWalkBtn = Instance.new("TextButton")
+maxWalkBtn.Name = "MaxWalkBtn"
+maxWalkBtn.Size = UDim2.new(0.33, 0, 1, 0)
+maxWalkBtn.Position = UDim2.new(0.67, 0, 0, 0)
+maxWalkBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+maxWalkBtn.Text = "MAX"
+maxWalkBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+maxWalkBtn.TextSize = 12
+maxWalkBtn.Font = Enum.Font.GothamBold
+maxWalkBtn.Parent = walkButtons
+
+local maxWalkCorner = Instance.new("UICorner")
+maxWalkCorner.CornerRadius = UDim.new(0, 5)
+maxWalkCorner.Parent = maxWalkBtn
+
+-- ============ FLY SECTION ============
+local flySection = Instance.new("Frame")
+flySection.Name = "FlySection"
+flySection.Size = UDim2.new(1, -20, 0, 100)
+flySection.Position = UDim2.new(0, 10, 0, 120)
+flySection.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+flySection.Parent = contentFrame
+
+local flyCorner = Instance.new("UICorner")
+flyCorner.CornerRadius = UDim.new(0, 8)
+flyCorner.Parent = flySection
+
+-- Fly title
+local flyTitle = Instance.new("TextLabel")
+flyTitle.Name = "FlyTitle"
+flyTitle.Size = UDim2.new(1, -10, 0, 25)
+flyTitle.Position = UDim2.new(0, 5, 0, 5)
+flyTitle.BackgroundTransparency = 1
+flyTitle.Text = "🕊️ FLY (Noclip)"
+flyTitle.TextColor3 = Color3.fromRGB(180, 180, 220)
+flyTitle.TextSize = 14
+flyTitle.Font = Enum.Font.GothamBold
+flyTitle.TextXAlignment = Enum.TextXAlignment.Left
+flyTitle.Parent = flySection
+
+-- Fly toggle button
+local flyToggleBtn = Instance.new("TextButton")
+flyToggleBtn.Name = "FlyToggleBtn"
+flyToggleBtn.Size = UDim2.new(0, 80, 0, 30)
+flyToggleBtn.Position = UDim2.new(1, -90, 0, 5)
+flyToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+flyToggleBtn.Text = "OFF"
+flyToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyToggleBtn.TextSize = 14
+flyToggleBtn.Font = Enum.Font.GothamBold
+flyToggleBtn.Parent = flySection
+
+local flyToggleCorner = Instance.new("UICorner")
+flyToggleCorner.CornerRadius = UDim.new(0, 6)
+flyToggleCorner.Parent = flyToggleBtn
+
+-- Fly speed value display
+local flySpeedValue = Instance.new("TextLabel")
+flySpeedValue.Name = "FlySpeedValue"
+flySpeedValue.Size = UDim2.new(0, 60, 0, 30)
+flySpeedValue.Position = UDim2.new(0, 5, 0, 5)
+flySpeedValue.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+flySpeedValue.Text = "50"
+flySpeedValue.TextColor3 = Color3.fromRGB(255, 150, 0)
+flySpeedValue.TextSize = 18
+flySpeedValue.Font = Enum.Font.GothamBold
+flySpeedValue.Parent = flySection
+
+local flySpeedValueCorner = Instance.new("UICorner")
+flySpeedValueCorner.CornerRadius = UDim.new(0, 6)
+flySpeedValueCorner.Parent = flySpeedValue
+
+-- Fly speed slider
+local flySpeedSlider = Instance.new("Frame")
+flySpeedSlider.Name = "FlySpeedSlider"
+flySpeedSlider.Size = UDim2.new(1, -20, 0, 30)
+flySpeedSlider.Position = UDim2.new(0, 10, 0, 40)
+flySpeedSlider.BackgroundTransparency = 1
+flySpeedSlider.Parent = flySection
+
+-- Fly slider track
+local flyTrack = Instance.new("Frame")
+flyTrack.Name = "FlyTrack"
+flyTrack.Size = UDim2.new(1, 0, 0, 6)
+flyTrack.Position = UDim2.new(0, 0, 0.5, -3)
+flyTrack.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+flyTrack.BorderSizePixel = 0
+flyTrack.Parent = flySpeedSlider
+
+local flyTrackCorner = Instance.new("UICorner")
+flyTrackCorner.CornerRadius = UDim.new(1, 0)
+flyTrackCorner.Parent = flyTrack
+
+-- Fly slider fill
+local flyFill = Instance.new("Frame")
+flyFill.Name = "FlyFill"
+flyFill.Size = UDim2.new(0.25, 0, 1, 0) -- 50/200 = 0.25
+flyFill.BackgroundColor3 = Color3.fromRGB(255, 150, 0)
+flyFill.BorderSizePixel = 0
+flyFill.Parent = flyTrack
+
+local flyFillCorner = Instance.new("UICorner")
+flyFillCorner.CornerRadius = UDim.new(1, 0)
+flyFillCorner.Parent = flyFill
+
+-- Fly slider thumb
+local flyThumb = Instance.new("TextButton")
+flyThumb.Name = "FlyThumb"
+flyThumb.Size = UDim2.new(0, 18, 0, 18)
+flyThumb.Position = UDim2.new(0.25, -9, 0.5, -9)
+flyThumb.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+flyThumb.Text = ""
+flyThumb.AutoButtonColor = false
+flyThumb.ZIndex = 2
+flyThumb.Parent = flySpeedSlider
+
+local flyThumbCorner = Instance.new("UICorner")
+flyThumbCorner.CornerRadius = UDim.new(1, 0)
+flyThumbCorner.Parent = flyThumb
+
+-- Fly speed buttons
+local flyButtons = Instance.new("Frame")
+flyButtons.Name = "FlyButtons"
+flyButtons.Size = UDim2.new(1, -20, 0, 25)
+flyButtons.Position = UDim2.new(0, 10, 1, -30)
+flyButtons.BackgroundTransparency = 1
+flyButtons.Parent = flySection
+
+local slowFlyBtn = Instance.new("TextButton")
+slowFlyBtn.Name = "SlowFlyBtn"
+slowFlyBtn.Size = UDim2.new(0.33, -5, 1, 0)
+slowFlyBtn.Position = UDim2.new(0, 0, 0, 0)
+slowFlyBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+slowFlyBtn.Text = "SLOW"
+slowFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+slowFlyBtn.TextSize = 12
+slowFlyBtn.Font = Enum.Font.GothamBold
+slowFlyBtn.Parent = flyButtons
+
+local slowFlyCorner = Instance.new("UICorner")
+slowFlyCorner.CornerRadius = UDim.new(0, 5)
+slowFlyCorner.Parent = slowFlyBtn
+
+local mediumFlyBtn = Instance.new("TextButton")
+mediumFlyBtn.Name = "MediumFlyBtn"
+mediumFlyBtn.Size = UDim2.new(0.33, -5, 1, 0)
+mediumFlyBtn.Position = UDim2.new(0.33, 0, 0, 0)
+mediumFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 150, 0)
+mediumFlyBtn.Text = "MEDIUM"
+mediumFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+mediumFlyBtn.TextSize = 11
+mediumFlyBtn.Font = Enum.Font.GothamBold
+mediumFlyBtn.Parent = flyButtons
+
+local mediumFlyCorner = Instance.new("UICorner")
+mediumFlyCorner.CornerRadius = UDim.new(0, 5)
+mediumFlyCorner.Parent = mediumFlyBtn
+
+local fastFlyBtn = Instance.new("TextButton")
+fastFlyBtn.Name = "FastFlyBtn"
+fastFlyBtn.Size = UDim2.new(0.33, 0, 1, 0)
+fastFlyBtn.Position = UDim2.new(0.67, 0, 0, 0)
+fastFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+fastFlyBtn.Text = "FAST"
+fastFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+fastFlyBtn.TextSize = 12
+fastFlyBtn.Font = Enum.Font.GothamBold
+fastFlyBtn.Parent = flyButtons
+
+local fastFlyCorner = Instance.new("UICorner")
+fastFlyCorner.CornerRadius = UDim.new(0, 5)
+fastFlyCorner.Parent = fastFlyBtn
+
+-- ============ VARIABLES ============
+local MIN_WALKSPEED = 16
+local MAX_WALKSPEED = 100
+local MEDIUM_WALKSPEED = 50
+
+local MIN_FLYSPEED = 10
+local MAX_FLYSPEED = 200
+local MEDIUM_FLYSPEED = 50
+local FAST_FLYSPEED = 100
+local SLOW_FLYSPEED = 25
+
+local currentWalkSpeed = MIN_WALKSPEED
+local currentFlySpeed = MEDIUM_FLYSPEED
+local isFlying = false
+local flyEnabled = false
+local noclipEnabled = false
+local noclipConnection
+
+-- ============ NOCLIP FUNCTION ============
+local function noclip()
+	if not noclipEnabled then return end
+
+	local character = LocalPlayer.Character
+	if not character then return end
+
+	for _, v in pairs(character:GetDescendants()) do
+		if v:IsA("BasePart") and v.CanCollide then
+			v.CanCollide = false
+		end
+	end
+end
+
+-- ============ FLY FUNCTIONS (SIMPLE VERSION) ============
+local function toggleFly()
+	if not LocalPlayer.Character then
+		createNotification("❌ No character found!", Color3.fromRGB(255, 50, 50))
+		return
+	end
+
+	local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		createNotification("❌ No humanoid found!", Color3.fromRGB(255, 50, 50))
+		return
+	end
+
+	flyEnabled = not flyEnabled
+
+	if flyEnabled then
+		-- Aktifkan fly
+		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 50)
+		flyToggleBtn.Text = "ON"
+
+		-- Aktifkan noclip
+		noclipEnabled = true
+		if noclipConnection then noclipConnection:Disconnect() end
+		noclipConnection = RunService.Stepped:Connect(noclip)
+
+		-- Set humanoid untuk fly
+		humanoid.PlatformStand = true
+
+		createNotification("✅ FLY ENABLED (WASD + Space/Shift)", Color3.fromRGB(0, 200, 50))
+	else
+		-- Matikan fly
+		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+		flyToggleBtn.Text = "OFF"
+
+		-- Matikan noclip
+		noclipEnabled = false
+		if noclipConnection then 
+			noclipConnection:Disconnect()
+			noclipConnection = nil
+		end
+
+		-- Reset humanoid
+		humanoid.PlatformStand = false
+
+		-- Reset collision
+		local character = LocalPlayer.Character
+		if character then
+			for _, v in pairs(character:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v.CanCollide = true
+				end
+			end
+		end
+
+		createNotification("❌ FLY DISABLED", Color3.fromRGB(255, 60, 60))
+	end
+end
+
+-- ============ FLY MOVEMENT ============
+local function flyMovement()
+	if not flyEnabled then return end
+
+	local character = LocalPlayer.Character
+	if not character then return end
+
+	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+	if not humanoidRootPart then return end
+
+	-- Get movement input
+	local moveDirection = Vector3.new(0, 0, 0)
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		moveDirection = moveDirection + (Camera.CFrame.LookVector * currentFlySpeed)
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		moveDirection = moveDirection - (Camera.CFrame.LookVector * currentFlySpeed)
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+		moveDirection = moveDirection - (Camera.CFrame.RightVector * currentFlySpeed)
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+		moveDirection = moveDirection + (Camera.CFrame.RightVector * currentFlySpeed)
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		moveDirection = moveDirection + Vector3.new(0, currentFlySpeed, 0)
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then
+		moveDirection = moveDirection - Vector3.new(0, currentFlySpeed, 0)
+	end
+
+	-- Apply movement
+	humanoidRootPart.Velocity = moveDirection
+end
+
+-- ============ WALKSPEED FUNCTIONS ============
+local function updateWalkSpeed(value)
+	currentWalkSpeed = math.floor(value)
+
+	-- Update UI
+	walkSpeedValue.Text = tostring(currentWalkSpeed)
+
+	-- Update slider
+	local fillRatio = (currentWalkSpeed - MIN_WALKSPEED) / (MAX_WALKSPEED - MIN_WALKSPEED)
+	fillRatio = math.clamp(fillRatio, 0, 1)
+	walkFill.Size = UDim2.new(fillRatio, 0, 1, 0)
+	walkThumb.Position = UDim2.new(fillRatio, -9, 0.5, -9)
+
+	-- Update warna
+	local speedColor = Color3.fromRGB(
+		100 + math.clamp(currentWalkSpeed * 1.5, 0, 155),
+		100 + math.clamp(currentWalkSpeed, 0, 155),
+		255
+	)
+	walkSpeedValue.TextColor3 = speedColor
+	walkFill.BackgroundColor3 = speedColor
+
+	-- Apply ke karakter
+	if not flyEnabled then
+		local character = LocalPlayer.Character
+		if character then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.WalkSpeed = currentWalkSpeed
+			end
+		end
+	end
+end
+
+local function updateWalkSliderFromMouse()
+	local mouse = LocalPlayer:GetMouse()
+	local absolutePosition = walkTrack.AbsolutePosition
+	local absoluteSize = walkTrack.AbsoluteSize
+
+	local relativeX = (mouse.X - absolutePosition.X) / absoluteSize.X
+	relativeX = math.clamp(relativeX, 0, 1)
+
+	local newValue = MIN_WALKSPEED + (relativeX * (MAX_WALKSPEED - MIN_WALKSPEED))
+	updateWalkSpeed(newValue)
+end
+
+-- ============ FLY SPEED FUNCTIONS ============
+local function updateFlySpeed(value)
+	currentFlySpeed = math.floor(value)
+
+	-- Update UI
+	flySpeedValue.Text = tostring(currentFlySpeed)
+
+	-- Update slider
+	local fillRatio = (currentFlySpeed - MIN_FLYSPEED) / (MAX_FLYSPEED - MIN_FLYSPEED)
+	fillRatio = math.clamp(fillRatio, 0, 1)
+	flyFill.Size = UDim2.new(fillRatio, 0, 1, 0)
+	flyThumb.Position = UDim2.new(fillRatio, -9, 0.5, -9)
+
+	-- Update warna
+	local speedColor = Color3.fromRGB(
+		255,
+		255 - math.clamp(currentFlySpeed * 0.5, 0, 155),
+		100
+	)
+	flySpeedValue.TextColor3 = speedColor
+	flyFill.BackgroundColor3 = speedColor
+end
+
+local function updateFlySliderFromMouse()
+	local mouse = LocalPlayer:GetMouse()
+	local absolutePosition = flyTrack.AbsolutePosition
+	local absoluteSize = flyTrack.AbsoluteSize
+
+	local relativeX = (mouse.X - absolutePosition.X) / absoluteSize.X
+	relativeX = math.clamp(relativeX, 0, 1)
+
+	local newValue = MIN_FLYSPEED + (relativeX * (MAX_FLYSPEED - MIN_FLYSPEED))
+	updateFlySpeed(newValue)
+end
+
+-- ============ NOTIFICATION FUNCTION ============
+local function createNotification(text, color)
+	local notification = Instance.new("TextLabel")
+	notification.Size = UDim2.new(0, 250, 0, 35)
+	notification.Position = UDim2.new(0.5, -125, 0, 20)
+	notification.BackgroundColor3 = color
+	notification.Text = text
+	notification.TextColor3 = Color3.fromRGB(255, 255, 255)
+	notification.TextSize = 14
+	notification.Font = Enum.Font.GothamBold
+	notification.Parent = screenGui
+
+	local notifCorner = Instance.new("UICorner")
+	notifCorner.CornerRadius = UDim.new(0, 8)
+	notifCorner.Parent = notification
+
+	spawn(function()
+		wait(2)
+		TweenService:Create(notification, TweenInfo.new(0.5), {
+			BackgroundTransparency = 1,
+			TextTransparency = 1
+		}):Play()
+		wait(0.5)
+		notification:Destroy()
+	end)
+end
+
+-- ============ EVENT CONNECTIONS ============
+-- WalkSpeed slider events
+walkThumb.MouseButton1Down:Connect(function()
+	updateWalkSliderFromMouse()
+
+	local connection
+	connection = UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			updateWalkSliderFromMouse()
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if connection then connection:Disconnect() end
+		end
+	end)
+end)
+
+walkTrack.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		updateWalkSliderFromMouse()
+	end
+end)
+
+-- FlySpeed slider events
+flyThumb.MouseButton1Down:Connect(function()
+	updateFlySliderFromMouse()
+
+	local connection
+	connection = UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			updateFlySliderFromMouse()
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if connection then connection:Disconnect() end
+		end
+	end)
+end)
+
+flyTrack.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		updateFlySliderFromMouse()
+	end
+end)
+
+-- Button events
+closeButton.MouseButton1Click:Connect(function()
+	-- Matikan fly sebelum close
+	if flyEnabled then
+		local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.PlatformStand = false
+		end
+		if noclipConnection then 
+			noclipConnection:Disconnect()
+		end
+	end
+	screenGui:Destroy()
+end)
+
+-- WalkSpeed buttons
+resetWalkBtn.MouseButton1Click:Connect(function()
+	updateWalkSpeed(MIN_WALKSPEED)
+	resetWalkBtn.Text = "✓ NORMAL"
+	wait(0.5)
+	resetWalkBtn.Text = "NORMAL"
+end)
+
+mediumWalkBtn.MouseButton1Click:Connect(function()
+	updateWalkSpeed(MEDIUM_WALKSPEED)
+	mediumWalkBtn.Text = "✓ FAST"
+	wait(0.5)
+	mediumWalkBtn.Text = "FAST"
+end)
+
+maxWalkBtn.MouseButton1Click:Connect(function()
+	updateWalkSpeed(MAX_WALKSPEED)
+	maxWalkBtn.Text = "✓ MAX"
+	wait(0.5)
+	maxWalkBtn.Text = "MAX"
+end)
+
+-- Fly buttons
+flyToggleBtn.MouseButton1Click:Connect(toggleFly)
+
+slowFlyBtn.MouseButton1Click:Connect(function()
+	updateFlySpeed(SLOW_FLYSPEED)
+	slowFlyBtn.Text = "✓ SLOW"
+	wait(0.5)
+	slowFlyBtn.Text = "SLOW"
+end)
+
+mediumFlyBtn.MouseButton1Click:Connect(function()
+	updateFlySpeed(MEDIUM_FLYSPEED)
+	mediumFlyBtn.Text = "✓ MEDIUM"
+	wait(0.5)
+	mediumFlyBtn.Text = "MEDIUM"
+end)
+
+fastFlyBtn.MouseButton1Click:Connect(function()
+	updateFlySpeed(FAST_FLYSPEED)
+	fastFlyBtn.Text = "✓ FAST"
+	wait(0.5)
+	fastFlyBtn.Text = "FAST"
+end)
+
+-- Draggable window
+local dragging
+local dragInput
+local dragStart
+local startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+header.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
+
+-- Auto update ketika karakter berganti
+local function onCharacterAdded(character)
+	wait(0.5)
+
+	-- Update WalkSpeed
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local currentSpeed = humanoid.WalkSpeed
+		if currentSpeed >= MIN_WALKSPEED and currentSpeed <= MAX_WALKSPEED then
+			updateWalkSpeed(currentSpeed)
+		else
+			updateWalkSpeed(MIN_WALKSPEED)
+		end
+	end
+
+	-- Matikan fly jika aktif
+	if flyEnabled then
+		flyEnabled = false
+		noclipEnabled = false
+		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+		flyToggleBtn.Text = "OFF"
+
+		if noclipConnection then 
+			noclipConnection:Disconnect()
+			noclipConnection = nil
+		end
+	end
+end
+
+LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+if LocalPlayer.Character then
+	onCharacterAdded(LocalPlayer.Character)
+end
+
+-- Fly movement loop
+RunService.RenderStepped:Connect(function()
+	if flyEnabled then
+		flyMovement()
+		noclip()
+	end
+end)
+
+-- Inisialisasi
+updateWalkSpeed(MIN_WALKSPEED)
+updateFlySpeed(MEDIUM_FLYSPEED)
+
+-- Animasi masuk
+mainFrame.Position = UDim2.new(-0.3, 20, 0.5, -125)
+TweenService:Create(mainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	Position = UDim2.new(0, 20, 0.5, -125)
+}):Play()
+
+-- Notifikasi awal
+createNotification("✅ Speed & Fly GUI Loaded!", Color3.fromRGB(0, 150, 255))
+ 
