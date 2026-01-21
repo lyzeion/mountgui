@@ -412,10 +412,12 @@ local SLOW_FLYSPEED = 25
 
 local currentWalkSpeed = MIN_WALKSPEED
 local currentFlySpeed = MEDIUM_FLYSPEED
-local isFlying = false
 local flyEnabled = false
 local noclipEnabled = false
 local noclipConnection
+local flyBodyVelocity
+local flyBodyGyro
+local isMobile = UserInputService.TouchEnabled
 
 -- ============ NOCLIP FUNCTION ============
 local function noclip()
@@ -431,16 +433,16 @@ local function noclip()
 	end
 end
 
--- ============ FLY FUNCTIONS (SIMPLE VERSION) ============
+-- ============ SMOOTH FLY FUNCTIONS ============
 local function toggleFly()
 	if not LocalPlayer.Character then
 		createNotification("❌ No character found!", Color3.fromRGB(255, 50, 50))
 		return
 	end
 
-	local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		createNotification("❌ No humanoid found!", Color3.fromRGB(255, 50, 50))
+	local humanoidRootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not humanoidRootPart then
+		createNotification("❌ No HumanoidRootPart found!", Color3.fromRGB(255, 50, 50))
 		return
 	end
 
@@ -450,31 +452,66 @@ local function toggleFly()
 		-- Aktifkan fly
 		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 50)
 		flyToggleBtn.Text = "ON"
-
+		
 		-- Aktifkan noclip
 		noclipEnabled = true
 		if noclipConnection then noclipConnection:Disconnect() end
 		noclipConnection = RunService.Stepped:Connect(noclip)
-
-		-- Set humanoid untuk fly
-		humanoid.PlatformStand = true
-
+		
+		-- Buat BodyVelocity dan BodyGyro untuk fly smooth
+		if flyBodyVelocity then flyBodyVelocity:Destroy() end
+		if flyBodyGyro then flyBodyGyro:Destroy() end
+		
+		flyBodyVelocity = Instance.new("BodyVelocity")
+		flyBodyVelocity.Name = "FlyBodyVelocity"
+		flyBodyVelocity.Velocity = Vector3.new(0, 0, 0)
+		flyBodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		flyBodyVelocity.P = 10000
+		flyBodyVelocity.Parent = humanoidRootPart
+		
+		flyBodyGyro = Instance.new("BodyGyro")
+		flyBodyGyro.Name = "FlyBodyGyro"
+		flyBodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+		flyBodyGyro.P = 10000
+		flyBodyGyro.D = 500
+		flyBodyGyro.CFrame = humanoidRootPart.CFrame
+		flyBodyGyro.Parent = humanoidRootPart
+		
+		-- Matikan gravity
+		local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.PlatformStand = true
+		end
+		
 		createNotification("✅ FLY ENABLED (WASD + Space/Shift)", Color3.fromRGB(0, 200, 50))
 	else
 		-- Matikan fly
 		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
 		flyToggleBtn.Text = "OFF"
-
+		
 		-- Matikan noclip
 		noclipEnabled = false
 		if noclipConnection then 
 			noclipConnection:Disconnect()
 			noclipConnection = nil
 		end
-
+		
+		-- Hapus BodyVelocity dan BodyGyro
+		if flyBodyVelocity then 
+			flyBodyVelocity:Destroy()
+			flyBodyVelocity = nil
+		end
+		if flyBodyGyro then 
+			flyBodyGyro:Destroy()
+			flyBodyGyro = nil
+		end
+		
 		-- Reset humanoid
-		humanoid.PlatformStand = false
-
+		local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.PlatformStand = false
+		end
+		
 		-- Reset collision
 		local character = LocalPlayer.Character
 		if character then
@@ -484,45 +521,202 @@ local function toggleFly()
 				end
 			end
 		end
-
+		
 		createNotification("❌ FLY DISABLED", Color3.fromRGB(255, 60, 60))
 	end
 end
 
--- ============ FLY MOVEMENT ============
+-- ============ SMOOTH FLY MOVEMENT ============
 local function flyMovement()
 	if not flyEnabled then return end
-
+	
 	local character = LocalPlayer.Character
 	if not character then return end
-
+	
 	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
 	if not humanoidRootPart then return end
-
+	
+	if not flyBodyVelocity or not flyBodyGyro then return end
+	
 	-- Get movement input
 	local moveDirection = Vector3.new(0, 0, 0)
-
+	
+	-- Keyboard controls
 	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
-		moveDirection = moveDirection + (Camera.CFrame.LookVector * currentFlySpeed)
+		moveDirection = moveDirection + Camera.CFrame.LookVector
 	end
 	if UserInputService:IsKeyDown(Enum.KeyCode.S) then
-		moveDirection = moveDirection - (Camera.CFrame.LookVector * currentFlySpeed)
+		moveDirection = moveDirection - Camera.CFrame.LookVector
 	end
 	if UserInputService:IsKeyDown(Enum.KeyCode.A) then
-		moveDirection = moveDirection - (Camera.CFrame.RightVector * currentFlySpeed)
+		moveDirection = moveDirection - Camera.CFrame.RightVector
 	end
 	if UserInputService:IsKeyDown(Enum.KeyCode.D) then
-		moveDirection = moveDirection + (Camera.CFrame.RightVector * currentFlySpeed)
+		moveDirection = moveDirection + Camera.CFrame.RightVector
 	end
 	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-		moveDirection = moveDirection + Vector3.new(0, currentFlySpeed, 0)
+		moveDirection = moveDirection + Vector3.new(0, 1, 0)
 	end
 	if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then
-		moveDirection = moveDirection - Vector3.new(0, currentFlySpeed, 0)
+		moveDirection = moveDirection + Vector3.new(0, -1, 0)
 	end
+	
+	-- Normalize jika ada input
+	if moveDirection.Magnitude > 0 then
+		moveDirection = moveDirection.Unit * currentFlySpeed
+	end
+	
+	-- Update BodyVelocity
+	flyBodyVelocity.Velocity = moveDirection
+	
+	-- Update BodyGyro untuk stabilisasi
+	flyBodyGyro.CFrame = Camera.CFrame
+end
 
-	-- Apply movement
-	humanoidRootPart.Velocity = moveDirection
+-- ============ MOBILE FLY CONTROLS ============
+local virtualJoystick
+local mobileFlyDirection = Vector3.new(0, 0, 0)
+
+-- Buat virtual joystick untuk mobile
+if isMobile then
+	virtualJoystick = Instance.new("Frame")
+	virtualJoystick.Name = "VirtualJoystick"
+	virtualJoystick.Size = UDim2.new(0, 120, 0, 120)
+	virtualJoystick.Position = UDim2.new(0, 20, 0.5, -60)
+	virtualJoystick.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	virtualJoystick.BackgroundTransparency = 0.6
+	virtualJoystick.BorderSizePixel = 0
+	virtualJoystick.Visible = false
+	virtualJoystick.Parent = screenGui
+	
+	local joystickCorner = Instance.new("UICorner")
+	joystickCorner.CornerRadius = UDim.new(1, 0)
+	joystickCorner.Parent = virtualJoystick
+	
+	local joystickThumb = Instance.new("Frame")
+	joystickThumb.Name = "JoystickThumb"
+	joystickThumb.Size = UDim2.new(0, 50, 0, 50)
+	joystickThumb.Position = UDim2.new(0.5, -25, 0.5, -25)
+	joystickThumb.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	joystickThumb.BackgroundTransparency = 0.7
+	joystickThumb.Parent = virtualJoystick
+	
+	local thumbCorner = Instance.new("UICorner")
+	thumbCorner.CornerRadius = UDim.new(1, 0)
+	thumbCorner.Parent = joystickThumb
+	
+	-- Joystick logic
+	local joystickActive = false
+	local joystickCenter = Vector2.new(0, 0)
+	
+	local function updateJoystick(input)
+		if not joystickActive then return end
+		
+		local touchPos = input.Position
+		local delta = (touchPos - joystickCenter)
+		local maxRadius = virtualJoystick.AbsoluteSize.X/2 - joystickThumb.AbsoluteSize.X/2
+		
+		-- Limit thumb position
+		local distance = math.min(delta.Magnitude, maxRadius)
+		local direction = delta.Unit
+		
+		-- Update thumb position
+		local thumbPos = direction * distance
+		joystickThumb.Position = UDim2.new(
+			0.5, thumbPos.X,
+			0.5, thumbPos.Y
+		)
+		
+		-- Calculate fly direction
+		local forward = Camera.CFrame.LookVector
+		local right = Camera.CFrame.RightVector
+		
+		mobileFlyDirection = (forward * -direction.Y) + (right * direction.X)
+		mobileFlyDirection = mobileFlyDirection.Unit
+	end
+	
+	virtualJoystick.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			joystickActive = true
+			joystickCenter = Vector2.new(
+				virtualJoystick.AbsolutePosition.X + virtualJoystick.AbsoluteSize.X/2,
+				virtualJoystick.AbsolutePosition.Y + virtualJoystick.AbsoluteSize.Y/2
+			)
+			updateJoystick(input)
+		end
+	end)
+	
+	virtualJoystick.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			updateJoystick(input)
+		end
+	end)
+	
+	virtualJoystick.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			joystickActive = false
+			mobileFlyDirection = Vector3.new(0, 0, 0)
+			-- Reset thumb position
+			TweenService:Create(joystickThumb, TweenInfo.new(0.2), {
+				Position = UDim2.new(0.5, -25, 0.5, -25)
+			}):Play()
+		end
+	end)
+	
+	-- Override flyMovement untuk mobile
+	local originalFlyMovement = flyMovement
+	flyMovement = function()
+		if not flyEnabled then return end
+		
+		local character = LocalPlayer.Character
+		if not character then return end
+		
+		local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+		if not humanoidRootPart then return end
+		
+		if not flyBodyVelocity or not flyBodyGyro then return end
+		
+		if isMobile then
+			-- Mobile fly dengan joystick
+			local moveDirection = Vector3.new(0, 0, 0)
+			
+			if mobileFlyDirection.Magnitude > 0 then
+				moveDirection = mobileFlyDirection * currentFlySpeed
+			end
+			
+			-- Tambahkan kontrol naik/turun dengan touch screen bagian atas/bawah
+			local viewportSize = workspace.CurrentCamera.ViewportSize
+			local touchPositions = UserInputService:GetTouchLocations()
+			
+			for _, touch in ipairs(touchPositions) do
+				if touch then
+					-- Jika touch di bagian atas layar (naik)
+					if touch.Y < viewportSize.Y * 0.3 then
+						moveDirection = moveDirection + Vector3.new(0, currentFlySpeed * 0.5, 0)
+					-- Jika touch di bagian bawah layar (turun)
+					elseif touch.Y > viewportSize.Y * 0.7 then
+						moveDirection = moveDirection + Vector3.new(0, -currentFlySpeed * 0.5, 0)
+					end
+				end
+			end
+			
+			flyBodyVelocity.Velocity = moveDirection
+			flyBodyGyro.CFrame = Camera.CFrame
+		else
+			-- Original PC controls
+			originalFlyMovement()
+		end
+	end
+	
+	-- Toggle virtual joystick visibility
+	local originalToggleFly = toggleFly
+	toggleFly = function()
+		originalToggleFly()
+		
+		if virtualJoystick then
+			virtualJoystick.Visible = flyEnabled
+		end
+	end
 end
 
 -- ============ WALKSPEED FUNCTIONS ============
@@ -606,6 +800,105 @@ local function updateFlySliderFromMouse()
 	updateFlySpeed(newValue)
 end
 
+-- ============ TOUCH SLIDER FUNCTIONS ============
+if isMobile then
+	-- Touch slider untuk WalkSpeed
+	local walkSliderDragging = false
+	local flySliderDragging = false
+	
+	local function updateWalkSliderFromTouch(input)
+		if not walkSliderDragging then return end
+		
+		local touchPos = input.Position
+		local absolutePosition = walkTrack.AbsolutePosition
+		local absoluteSize = walkTrack.AbsoluteSize
+
+		local relativeX = (touchPos.X - absolutePosition.X) / absoluteSize.X
+		relativeX = math.clamp(relativeX, 0, 1)
+
+		local newValue = MIN_WALKSPEED + (relativeX * (MAX_WALKSPEED - MIN_WALKSPEED))
+		updateWalkSpeed(newValue)
+	end
+	
+	local function updateFlySliderFromTouch(input)
+		if not flySliderDragging then return end
+		
+		local touchPos = input.Position
+		local absolutePosition = flyTrack.AbsolutePosition
+		local absoluteSize = flyTrack.AbsoluteSize
+
+		local relativeX = (touchPos.X - absolutePosition.X) / absoluteSize.X
+		relativeX = math.clamp(relativeX, 0, 1)
+
+		local newValue = MIN_FLYSPEED + (relativeX * (MAX_FLYSPEED - MIN_FLYSPEED))
+		updateFlySpeed(newValue)
+	end
+	
+	-- WalkSpeed slider touch events
+	walkTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			walkSliderDragging = true
+			updateWalkSliderFromTouch(input)
+		end
+	end)
+	
+	walkTrack.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			updateWalkSliderFromTouch(input)
+		end
+	end)
+	
+	walkTrack.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			walkSliderDragging = false
+		end
+	end)
+	
+	walkThumb.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			walkSliderDragging = true
+		end
+	end)
+	
+	walkThumb.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			walkSliderDragging = false
+		end
+	end)
+	
+	-- FlySpeed slider touch events
+	flyTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			flySliderDragging = true
+			updateFlySliderFromTouch(input)
+		end
+	end)
+	
+	flyTrack.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			updateFlySliderFromTouch(input)
+		end
+	end)
+	
+	flyTrack.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			flySliderDragging = false
+		end
+	end)
+	
+	flyThumb.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			flySliderDragging = true
+		end
+	end)
+	
+	flyThumb.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			flySliderDragging = false
+		end
+	end)
+end
+
 -- ============ NOTIFICATION FUNCTION ============
 local function createNotification(text, color)
 	local notification = Instance.new("TextLabel")
@@ -633,54 +926,130 @@ local function createNotification(text, color)
 	end)
 end
 
--- ============ EVENT CONNECTIONS ============
--- WalkSpeed slider events
-walkThumb.MouseButton1Down:Connect(function()
-	updateWalkSliderFromMouse()
+-- ============ DRAGGABLE WINDOW ============
+local dragging
+local dragInput
+local dragStart
+local startPos
 
-	local connection
-	connection = UserInputService.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
+local function update(input)
+	local delta
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end
+
+-- Header bisa di-drag untuk PC dan Mobile
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		
+		local viewportSize = workspace.CurrentCamera.ViewportSize
+		-- Untuk mobile, pastikan GUI tidak keluar layar
+		if isMobile then
+			local guiSize = mainFrame.AbsoluteSize
+			local maxX = viewportSize.X - guiSize.X - 10
+			local maxY = viewportSize.Y - guiSize.Y - 10
+			
+			-- Batasi posisi awal
+			local currentPos = mainFrame.Position
+			mainFrame.Position = UDim2.new(
+				0, math.clamp(startPos.X.Offset, 10, maxX),
+				0, math.clamp(startPos.Y.Offset, 10, maxY)
+			)
+			startPos = mainFrame.Position
+		end
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+header.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+		
+		-- Untuk mobile, batasi agar GUI tidak keluar layar
+		if isMobile then
+			local viewportSize = workspace.CurrentCamera.ViewportSize
+			local guiSize = mainFrame.AbsoluteSize
+			local currentPos = mainFrame.Position
+			
+			local maxX = viewportSize.X - guiSize.X - 10
+			local maxY = viewportSize.Y - guiSize.Y - 10
+			
+			mainFrame.Position = UDim2.new(
+				0, math.clamp(currentPos.X.Offset, 10, maxX),
+				0, math.clamp(currentPos.Y.Offset, 10, maxY)
+			)
+		end
+	end
+end)
+
+-- ============ EVENT CONNECTIONS ============
+-- WalkSpeed slider events (PC only)
+if not isMobile then
+	walkThumb.MouseButton1Down:Connect(function()
+		updateWalkSliderFromMouse()
+
+		local connection
+		connection = UserInputService.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				updateWalkSliderFromMouse()
+			end
+		end)
+
+		UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				if connection then connection:Disconnect() end
+			end
+		end)
+	end)
+
+	walkTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			updateWalkSliderFromMouse()
 		end
 	end)
+end
 
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if connection then connection:Disconnect() end
-		end
+-- FlySpeed slider events (PC only)
+if not isMobile then
+	flyThumb.MouseButton1Down:Connect(function()
+		updateFlySliderFromMouse()
+
+		local connection
+		connection = UserInputService.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				updateFlySliderFromMouse()
+			end
+		end)
+
+		UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				if connection then connection:Disconnect() end
+			end
+		end)
 	end)
-end)
 
-walkTrack.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		updateWalkSliderFromMouse()
-	end
-end)
-
--- FlySpeed slider events
-flyThumb.MouseButton1Down:Connect(function()
-	updateFlySliderFromMouse()
-
-	local connection
-	connection = UserInputService.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
+	flyTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			updateFlySliderFromMouse()
 		end
 	end)
-
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if connection then connection:Disconnect() end
-		end
-	end)
-end)
-
-flyTrack.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		updateFlySliderFromMouse()
-	end
-end)
+end
 
 -- Button events
 closeButton.MouseButton1Click:Connect(function()
@@ -693,8 +1062,40 @@ closeButton.MouseButton1Click:Connect(function()
 		if noclipConnection then 
 			noclipConnection:Disconnect()
 		end
+		if flyBodyVelocity then 
+			flyBodyVelocity:Destroy()
+			flyBodyVelocity = nil
+		end
+		if flyBodyGyro then 
+			flyBodyGyro:Destroy()
+			flyBodyGyro = nil
+		end
 	end
 	screenGui:Destroy()
+end)
+
+closeButton.TouchTap:Connect(function()
+	if isMobile then
+		-- Matikan fly sebelum close
+		if flyEnabled then
+			local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.PlatformStand = false
+			end
+			if noclipConnection then 
+				noclipConnection:Disconnect()
+			end
+			if flyBodyVelocity then 
+				flyBodyVelocity:Destroy()
+				flyBodyVelocity = nil
+			end
+			if flyBodyGyro then 
+				flyBodyGyro:Destroy()
+				flyBodyGyro = nil
+			end
+		end
+		screenGui:Destroy()
+	end
 end)
 
 -- WalkSpeed buttons
@@ -705,11 +1106,29 @@ resetWalkBtn.MouseButton1Click:Connect(function()
 	resetWalkBtn.Text = "NORMAL"
 end)
 
+resetWalkBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateWalkSpeed(MIN_WALKSPEED)
+		resetWalkBtn.Text = "✓ NORMAL"
+		wait(0.5)
+		resetWalkBtn.Text = "NORMAL"
+	end
+end)
+
 mediumWalkBtn.MouseButton1Click:Connect(function()
 	updateWalkSpeed(MEDIUM_WALKSPEED)
 	mediumWalkBtn.Text = "✓ FAST"
 	wait(0.5)
 	mediumWalkBtn.Text = "FAST"
+end)
+
+mediumWalkBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateWalkSpeed(MEDIUM_WALKSPEED)
+		mediumWalkBtn.Text = "✓ FAST"
+		wait(0.5)
+		mediumWalkBtn.Text = "FAST"
+	end
 end)
 
 maxWalkBtn.MouseButton1Click:Connect(function()
@@ -719,14 +1138,37 @@ maxWalkBtn.MouseButton1Click:Connect(function()
 	maxWalkBtn.Text = "MAX"
 end)
 
+maxWalkBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateWalkSpeed(MAX_WALKSPEED)
+		maxWalkBtn.Text = "✓ MAX"
+		wait(0.5)
+		maxWalkBtn.Text = "MAX"
+	end
+end)
+
 -- Fly buttons
 flyToggleBtn.MouseButton1Click:Connect(toggleFly)
+flyToggleBtn.TouchTap:Connect(function()
+	if isMobile then
+		toggleFly()
+	end
+end)
 
 slowFlyBtn.MouseButton1Click:Connect(function()
 	updateFlySpeed(SLOW_FLYSPEED)
 	slowFlyBtn.Text = "✓ SLOW"
 	wait(0.5)
 	slowFlyBtn.Text = "SLOW"
+end)
+
+slowFlyBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateFlySpeed(SLOW_FLYSPEED)
+		slowFlyBtn.Text = "✓ SLOW"
+		wait(0.5)
+		slowFlyBtn.Text = "SLOW"
+	end
 end)
 
 mediumFlyBtn.MouseButton1Click:Connect(function()
@@ -736,6 +1178,15 @@ mediumFlyBtn.MouseButton1Click:Connect(function()
 	mediumFlyBtn.Text = "MEDIUM"
 end)
 
+mediumFlyBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateFlySpeed(MEDIUM_FLYSPEED)
+		mediumFlyBtn.Text = "✓ MEDIUM"
+		wait(0.5)
+		mediumFlyBtn.Text = "MEDIUM"
+	end
+end)
+
 fastFlyBtn.MouseButton1Click:Connect(function()
 	updateFlySpeed(FAST_FLYSPEED)
 	fastFlyBtn.Text = "✓ FAST"
@@ -743,40 +1194,12 @@ fastFlyBtn.MouseButton1Click:Connect(function()
 	fastFlyBtn.Text = "FAST"
 end)
 
--- Draggable window
-local dragging
-local dragInput
-local dragStart
-local startPos
-
-local function update(input)
-	local delta = input.Position - dragStart
-	mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-end
-
-header.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		dragging = true
-		dragStart = input.Position
-		startPos = mainFrame.Position
-
-		input.Changed:Connect(function()
-			if input.UserInputState == Enum.UserInputState.End then
-				dragging = false
-			end
-		end)
-	end
-end)
-
-header.InputChanged:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseMovement then
-		dragInput = input
-	end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-	if input == dragInput and dragging then
-		update(input)
+fastFlyBtn.TouchTap:Connect(function()
+	if isMobile then
+		updateFlySpeed(FAST_FLYSPEED)
+		fastFlyBtn.Text = "✓ FAST"
+		wait(0.5)
+		fastFlyBtn.Text = "FAST"
 	end
 end)
 
@@ -801,10 +1224,23 @@ local function onCharacterAdded(character)
 		noclipEnabled = false
 		flyToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
 		flyToggleBtn.Text = "OFF"
+		
+		if virtualJoystick then
+			virtualJoystick.Visible = false
+		end
 
 		if noclipConnection then 
 			noclipConnection:Disconnect()
 			noclipConnection = nil
+		end
+		
+		if flyBodyVelocity then 
+			flyBodyVelocity:Destroy()
+			flyBodyVelocity = nil
+		end
+		if flyBodyGyro then 
+			flyBodyGyro:Destroy()
+			flyBodyGyro = nil
 		end
 	end
 end
@@ -834,4 +1270,3 @@ TweenService:Create(mainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.Ea
 
 -- Notifikasi awal
 createNotification("✅ Speed & Fly GUI Loaded!", Color3.fromRGB(0, 150, 255))
- 
